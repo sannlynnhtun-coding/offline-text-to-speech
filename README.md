@@ -4,9 +4,9 @@ Offline Speech is a Windows x64 text-to-speech app built with WinUI 3. It uses t
 
 ## Install and use
 
-Run `OfflineSpeech-1.0.0-win-x64-Setup.exe` on Windows 10 version 2004 or later, or Windows 11. The installer carries the app, runtimes and model. It installs for the current user.
+Run `OfflineSpeech-1.0.1-win-x64-Setup.exe` on Windows 10 version 2004 or later, or Windows 11. The installer carries the app, runtimes and model. It installs for the current user.
 
-- Enter text in the app, then select **အသံထုတ်ပြီး ဖတ်ပြရန်** to generate and play speech. Select **WAV သိမ်းရန်** to save the most recent WAV.
+- Enter text in the app, then select **အသံထုတ်ပြီး ဖတ်ပြရန်**. Shoon plays the first chunk while the remaining chunks are generated. Select **WAV သိမ်းရန်** once the whole WAV is ready.
 - Copy text in another app and press **Ctrl+Alt+R** to hear it. The tray menu offers the same action. If the shortcut is occupied, choose another letter in the main window.
 - Closing the main window keeps the tray and shortcut available. Select **App မှထွက်ရန်** from the tray to exit.
 

@@ -4,7 +4,6 @@ public sealed partial class MainWindow : Window
 {
     private readonly SpeechEngine _engine = new();
     private readonly WindowsHotkey _hotkey = new();
-    private readonly MediaPlayer _player = new();
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ContextMenuStrip _trayMenu;
     private readonly string _settingsDirectory = Path.Combine(
@@ -12,8 +11,10 @@ public sealed partial class MainWindow : Window
         "Offline Speech");
 
     private CancellationTokenSource? _generation;
+    private SpeechPlayback? _playback;
     private string? _audioPath;
     private bool _exiting;
+    private bool _saving;
 
     public MainWindow()
     {
@@ -46,23 +47,6 @@ public sealed partial class MainWindow : Window
 
         _tray.DoubleClick += (_, _) => ShowWindow();
         _hotkey.Pressed += QueueClipboardRead;
-        _player.MediaEnded += (_, _) => DispatcherQueue.TryEnqueue(() =>
-        {
-            if (!_exiting && _generation is null)
-            {
-                StopButton.IsEnabled = false;
-                Status.Text = "ဖတ်ပြပြီးပါပြီ။";
-            }
-        });
-
-        _player.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() =>
-        {
-            if (!_exiting && _generation is null)
-            {
-                StopButton.IsEnabled = false;
-                ShowStatus("အသံဖွင့်၍ မရပါ။ WAV ဖိုင်အဖြစ် သိမ်းနိုင်ပါသည်။", true);
-            }
-        });
 
         for (var key = 'A'; key <= 'Z'; key++)
             ShortcutKey.Items.Add(key.ToString());
@@ -100,7 +84,7 @@ public sealed partial class MainWindow : Window
     {
         #region Validate the request
 
-        if (_exiting)
+        if (_exiting || _saving)
             return;
 
         if (string.IsNullOrWhiteSpace(text))
@@ -130,7 +114,33 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            var result = await _engine.GenerateAsync(text, output, generation.Token);
+            var playback = new SpeechPlayback();
+            _playback = playback;
+            playback.Ended += () => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_playback != playback)
+                    return;
+
+                StopPlayback();
+                StopButton.IsEnabled = false;
+                ShowStatus("ဖတ်ပြပြီးပါပြီ။");
+            });
+            playback.Failed += () => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_playback != playback)
+                    return;
+
+                StopPlayback();
+                StopButton.IsEnabled = _generation is not null;
+                ShowStatus("အသံဖွင့်၍ မရပါ။ WAV ဖိုင်အဖြစ် သိမ်းရန် အသံထုတ်ခြင်း ပြီးဆုံးသည်အထိ စောင့်ပါ။", true);
+            });
+
+            var result = await _engine.GenerateAsync(text, output, chunk =>
+            {
+                if (playback.Enqueue(chunk))
+                    ShowStatus("ဖတ်ပြနေပါသည်…");
+            }, generation.Token);
+
             if (!result.Success)
             {
                 ShowStatus(result.Reason, true);
@@ -139,10 +149,14 @@ public sealed partial class MainWindow : Window
 
             generation.Token.ThrowIfCancellationRequested();
             _audioPath = output;
-            _player.Source = MediaSource.CreateFromUri(new Uri(output));
-            _player.Play();
             SaveButton.IsEnabled = true;
-            ShowStatus("ဖတ်ပြနေပါသည်…");
+            playback.Complete();
+
+            if (_playback is null)
+            {
+                StopButton.IsEnabled = false;
+                ShowStatus("အသံဖွင့်၍ မရပါ။ WAV ဖိုင်အဖြစ် သိမ်းနိုင်ပါသည်။", true);
+            }
         }
         catch (OperationCanceledException) when (generation.IsCancellationRequested)
         {
@@ -175,7 +189,7 @@ public sealed partial class MainWindow : Window
     private void Stop()
     {
         _generation?.Cancel();
-        _player.Pause();
+        StopPlayback();
         StopButton.IsEnabled = false;
         ShowStatus("ရပ်ထားပါသည်။");
     }
@@ -192,17 +206,22 @@ public sealed partial class MainWindow : Window
             FileName = "speech.wav"
         };
 
-        if (dialog.ShowDialog() != Forms.DialogResult.OK)
-            return;
-
         try
         {
+            _saving = true;
+            if (dialog.ShowDialog() != Forms.DialogResult.OK)
+                return;
+
             File.Copy(_audioPath, dialog.FileName, overwrite: true);
             ShowStatus("WAV ဖိုင် သိမ်းပြီးပါပြီ။");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             ShowStatus("WAV ဖိုင် သိမ်း၍ မရပါ။ အခြားဖိုလ်ဒါတစ်ခု ရွေးပါ။", true);
+        }
+        finally
+        {
+            _saving = false;
         }
     }
 
@@ -277,10 +296,17 @@ public sealed partial class MainWindow : Window
 
     private void ClearAudio()
     {
-        _player.Source = null;
+        StopPlayback();
         DeleteAudio(_audioPath);
         _audioPath = null;
         SaveButton.IsEnabled = false;
+    }
+
+    private void StopPlayback()
+    {
+        var playback = _playback;
+        _playback = null;
+        playback?.Dispose();
     }
 
     private static void DeleteAudio(string? path)
@@ -310,7 +336,6 @@ public sealed partial class MainWindow : Window
             await Task.Delay(25);
 
         ClearAudio();
-        _player.Dispose();
         _hotkey.Dispose();
         _tray.Dispose();
         _trayMenu.Dispose();

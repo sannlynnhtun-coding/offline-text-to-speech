@@ -5,6 +5,7 @@ internal sealed class SpeechEngine
     public async Task<(bool Success, string Reason)> GenerateAsync(
         string text,
         string outputPath,
+        Action<byte[]> onChunk,
         CancellationToken cancellationToken)
     {
         #region Start the packaged Python process
@@ -24,12 +25,12 @@ internal sealed class SpeechEngine
             CreateNoWindow = true,
             RedirectStandardInput = true,
             RedirectStandardError = true,
+            RedirectStandardOutput = true,
             StandardInputEncoding = new UTF8Encoding(false)
         };
 
         start.ArgumentList.Add("-B");
         start.ArgumentList.Add(script);
-        start.ArgumentList.Add(outputPath);
 
         using var process = new Process
         {
@@ -41,13 +42,25 @@ internal sealed class SpeechEngine
 
         #endregion
 
-        #region Send the text and check the generated file
+        #region Receive audio and finalize the WAV when synthesis succeeds
 
         try
         {
             await process.StandardInput.WriteAsync(text.AsMemory(), cancellationToken);
             process.StandardInput.Close();
+
+            await using var wav = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            WriteHeader(wav, 0);
+
+            var dataLength = await ReceiveChunksAsync(process.StandardOutput.BaseStream, wav, onChunk, cancellationToken);
             await process.WaitForExitAsync(cancellationToken);
+
+            if (process.ExitCode == 0 && dataLength > 0)
+            {
+                wav.Position = 0;
+                WriteHeader(wav, dataLength);
+                return (true, string.Empty);
+            }
         }
         catch
         {
@@ -61,8 +74,6 @@ internal sealed class SpeechEngine
         }
 
         var diagnostics = await stderr;
-        if (process.ExitCode == 0 && File.Exists(outputPath))
-            return (true, string.Empty);
 
         // The child process diagnostics may include user input or local paths.
         Trace.TraceWarning("GenerateAsync: Python exited with code {0}", process.ExitCode);
@@ -71,6 +82,62 @@ internal sealed class SpeechEngine
             return (false, "ဒီစာသားမှ ဖတ်ပြနိုင်သော အသံထွက် မရပါ။");
 
         return (false, "အသံထုတ်၍ မရပါ။ စာပိုဒ်တိုဖြင့် ပြန်စမ်းပါ။");
+
+        #endregion
+    }
+
+    private static async Task<uint> ReceiveChunksAsync(
+        Stream output,
+        Stream wav,
+        Action<byte[]> onChunk,
+        CancellationToken cancellationToken)
+    {
+        #region Read the framed PCM output and deliver complete chunks
+
+        var header = new byte[sizeof(int)];
+        uint dataLength = 0;
+
+        while (true)
+        {
+            var read = await output.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, cancellationToken);
+            if (read == 0)
+                return dataLength;
+
+            var length = BinaryPrimitives.ReadInt32LittleEndian(header);
+            if (read != header.Length || length <= 0 || length > 32 * 1024 * 1024 ||
+                length % SpeechPlayback.BytesPerSample != 0 || length > uint.MaxValue - 36 - dataLength)
+                throw new IOException("Invalid PCM chunk from Shoon.");
+
+            var chunk = new byte[length];
+            await output.ReadExactlyAsync(chunk, cancellationToken);
+            await wav.WriteAsync(chunk, cancellationToken);
+            dataLength += (uint)length;
+            onChunk(chunk);
+        }
+
+        #endregion
+    }
+
+    private static void WriteHeader(Stream wav, uint dataLength)
+    {
+        #region Write the mono PCM WAV header
+
+        const ushort channels = 1;
+        const ushort blockAlign = channels * SpeechPlayback.BytesPerSample;
+        using var writer = new BinaryWriter(wav, Encoding.ASCII, leaveOpen: true);
+
+        writer.Write("RIFF"u8);
+        writer.Write(36u + dataLength);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16u);
+        writer.Write((ushort)1);
+        writer.Write(channels);
+        writer.Write(SpeechPlayback.SampleRate);
+        writer.Write(SpeechPlayback.SampleRate * blockAlign);
+        writer.Write(blockAlign);
+        writer.Write((ushort)(SpeechPlayback.BytesPerSample * 8));
+        writer.Write("data"u8);
+        writer.Write(dataLength);
 
         #endregion
     }
