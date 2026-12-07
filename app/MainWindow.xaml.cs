@@ -1,0 +1,319 @@
+namespace OfflineSpeech;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly SpeechEngine _engine = new();
+    private readonly WindowsHotkey _hotkey = new();
+    private readonly MediaPlayer _player = new();
+    private readonly Forms.NotifyIcon _tray;
+    private readonly Forms.ContextMenuStrip _trayMenu;
+    private readonly string _settingsDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Offline Speech");
+
+    private CancellationTokenSource? _generation;
+    private string? _audioPath;
+    private bool _exiting;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(780, 570));
+        AppWindow.Closing += (_, args) =>
+        {
+            if (_exiting)
+                return;
+
+            args.Cancel = true;
+            AppWindow.Hide();
+        };
+
+        _trayMenu = new Forms.ContextMenuStrip();
+        _trayMenu.Items.Add("ပင်မဝင်းဒိုးဖွင့်ရန်", null, (_, _) => ShowWindow());
+        _trayMenu.Items.Add("Clipboard စာဖတ်ရန်", null, (_, _) => QueueClipboardRead());
+        _trayMenu.Items.Add("ရပ်ရန်", null, (_, _) => DispatcherQueue.TryEnqueue(Stop));
+        _trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        _trayMenu.Items.Add("App မှထွက်ရန်", null, (_, _) => DispatcherQueue.TryEnqueue(Exit));
+
+        _tray = new Forms.NotifyIcon
+        {
+            Icon = System.Drawing.SystemIcons.Application,
+            ContextMenuStrip = _trayMenu,
+            Text = "Offline Speech · Shoon",
+            Visible = true
+        };
+
+        _tray.DoubleClick += (_, _) => ShowWindow();
+        _hotkey.Pressed += QueueClipboardRead;
+        _player.MediaEnded += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_exiting && _generation is null)
+            {
+                StopButton.IsEnabled = false;
+                Status.Text = "ဖတ်ပြပြီးပါပြီ။";
+            }
+        });
+
+        _player.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_exiting && _generation is null)
+            {
+                StopButton.IsEnabled = false;
+                ShowStatus("အသံဖွင့်၍ မရပါ။ WAV ဖိုင်အဖြစ် သိမ်းနိုင်ပါသည်။", true);
+            }
+        });
+
+        for (var key = 'A'; key <= 'Z'; key++)
+            ShortcutKey.Items.Add(key.ToString());
+
+        var savedKey = ReadShortcut();
+        ShortcutKey.SelectedItem = savedKey.ToString();
+        RegisterShortcut(savedKey, save: false);
+    }
+
+    private async void Speak_Click(object sender, RoutedEventArgs args)
+    {
+        await SpeakAsync(SpeechText.Text);
+    }
+
+    private void QueueClipboardRead()
+    {
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            string text;
+            try
+            {
+                text = Forms.Clipboard.GetText(Forms.TextDataFormat.UnicodeText);
+            }
+            catch (ExternalException)
+            {
+                ShowStatus("Clipboard ကို ဖတ်၍ မရသေးပါ။ ထပ်စမ်းပါ။", true);
+                return;
+            }
+
+            await SpeakAsync(text);
+        });
+    }
+
+    private async Task SpeakAsync(string text)
+    {
+        #region Validate the request
+
+        if (_exiting)
+            return;
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            ShowStatus("ဖတ်ပြမည့် စာသား မရှိပါ။ စာထည့်ပါ သို့မဟုတ် စာသားကူးယူပါ။", true);
+            return;
+        }
+
+        if (_generation is not null)
+        {
+            ShowStatus("အသံထုတ်နေပါသည်။ ခဏစောင့်ပါ သို့မဟုတ် ရပ်ရန် နှိပ်ပါ။", true);
+            return;
+        }
+
+        #endregion
+
+        #region Generate and play speech
+
+        using var generation = new CancellationTokenSource();
+        var output = Path.Combine(Path.GetTempPath(), $"OfflineSpeech-{Guid.NewGuid():N}.wav");
+
+        _generation = generation;
+        ClearAudio();
+        SpeakButton.IsEnabled = false;
+        StopButton.IsEnabled = true;
+        ShowStatus("အသံထုတ်နေပါသည်…");
+
+        try
+        {
+            var result = await _engine.GenerateAsync(text, output, generation.Token);
+            if (!result.Success)
+            {
+                ShowStatus(result.Reason, true);
+                return;
+            }
+
+            generation.Token.ThrowIfCancellationRequested();
+            _audioPath = output;
+            _player.Source = MediaSource.CreateFromUri(new Uri(output));
+            _player.Play();
+            SaveButton.IsEnabled = true;
+            ShowStatus("ဖတ်ပြနေပါသည်…");
+        }
+        catch (OperationCanceledException) when (generation.IsCancellationRequested)
+        {
+            ShowStatus("ရပ်ထားပါသည်။");
+        }
+        catch (Exception exception) when (exception is IOException or Win32Exception or UnauthorizedAccessException or COMException)
+        {
+            Trace.TraceError("SpeakAsync: generation or playback failed ({0})", exception.GetType().Name);
+            ShowStatus("အသံထုတ်ခြင်း မအောင်မြင်ပါ။ ထပ်စမ်းပါ။", true);
+        }
+        finally
+        {
+            _generation = null;
+
+            if (!SaveButton.IsEnabled)
+            {
+                ClearAudio();
+                DeleteAudio(output);
+                StopButton.IsEnabled = false;
+            }
+
+            SpeakButton.IsEnabled = true;
+        }
+
+        #endregion
+    }
+
+    private void Stop_Click(object sender, RoutedEventArgs args) => Stop();
+
+    private void Stop()
+    {
+        _generation?.Cancel();
+        _player.Pause();
+        StopButton.IsEnabled = false;
+        ShowStatus("ရပ်ထားပါသည်။");
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs args)
+    {
+        if (_audioPath is null)
+            return;
+
+        using var dialog = new Forms.SaveFileDialog
+        {
+            Filter = "WAV audio (*.wav)|*.wav",
+            DefaultExt = "wav",
+            FileName = "speech.wav"
+        };
+
+        if (dialog.ShowDialog() != Forms.DialogResult.OK)
+            return;
+
+        try
+        {
+            File.Copy(_audioPath, dialog.FileName, overwrite: true);
+            ShowStatus("WAV ဖိုင် သိမ်းပြီးပါပြီ။");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ShowStatus("WAV ဖိုင် သိမ်း၍ မရပါ။ အခြားဖိုလ်ဒါတစ်ခု ရွေးပါ။", true);
+        }
+    }
+
+    private void Shortcut_Click(object sender, RoutedEventArgs args)
+    {
+        if (ShortcutKey.SelectedItem is string key)
+            RegisterShortcut(key[0], save: true);
+    }
+
+    private void RegisterShortcut(char key, bool save)
+    {
+        var registered = _hotkey.TryRegister(key);
+        if (!registered)
+        {
+            ShowStatus($"Ctrl+Alt+{key} ကို ရယူ၍ မရပါ။ အခြား key ကို ရွေးပါ။", true);
+            return;
+        }
+
+        if (save)
+        {
+            try
+            {
+                Directory.CreateDirectory(_settingsDirectory);
+                File.WriteAllText(Path.Combine(_settingsDirectory, "shortcut.txt"), key.ToString());
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                ShowStatus($"Ctrl+Alt+{key} သုံးနိုင်ပါသည်။ ရွေးချယ်မှုကို သိမ်း၍ မရပါ။", true);
+                return;
+            }
+        }
+
+        ShowStatus($"စာသားကို ကူးပြီး Ctrl+Alt+{key} ဖြင့် ဖတ်ပြနိုင်ပါသည်။");
+    }
+
+    private char ReadShortcut()
+    {
+        try
+        {
+            var path = Path.Combine(_settingsDirectory, "shortcut.txt");
+            var value = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+            if (value.Length == 1 && value[0] is >= 'A' and <= 'Z')
+                return value[0];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning("ReadShortcut: settings could not be read");
+        }
+
+        return 'R';
+    }
+
+    private void ShowWindow()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            AppWindow.Show();
+            Activate();
+        });
+    }
+
+    private void ShowStatus(string message, bool notify = false)
+    {
+        Status.Text = message;
+        if (notify && !AppWindow.IsVisible)
+        {
+            _tray.BalloonTipTitle = "Offline Speech";
+            _tray.BalloonTipText = message;
+            _tray.ShowBalloonTip(3000);
+        }
+    }
+
+    private void ClearAudio()
+    {
+        _player.Source = null;
+        DeleteAudio(_audioPath);
+        _audioPath = null;
+        SaveButton.IsEnabled = false;
+    }
+
+    private static void DeleteAudio(string? path)
+    {
+        if (path is null)
+            return;
+
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning("DeleteAudio: temporary WAV could not be deleted");
+        }
+    }
+
+    private async void Exit()
+    {
+        if (_exiting)
+            return;
+
+        _exiting = true;
+        _generation?.Cancel();
+
+        while (_generation is not null)
+            await Task.Delay(25);
+
+        ClearAudio();
+        _player.Dispose();
+        _hotkey.Dispose();
+        _tray.Dispose();
+        _trayMenu.Dispose();
+        Close();
+    }
+}

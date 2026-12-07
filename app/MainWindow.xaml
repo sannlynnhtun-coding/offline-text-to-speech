@@ -1,0 +1,42 @@
+<Window
+    x:Class="OfflineSpeech.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Offline Speech">
+    <Grid Padding="28" RowSpacing="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Spacing="5">
+            <TextBlock Text="စာဖတ်ပြရန်" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="Shoon · Nara Mini v1 · Offline" Style="{StaticResource BodyTextBlockStyle}" />
+        </StackPanel>
+
+        <TextBox x:Name="SpeechText" Grid.Row="1" Header="ဖတ်ပြမည့်စာသား"
+                 PlaceholderText="မြန်မာစာ သို့မဟုတ် အင်္ဂလိပ်စာ ထည့်ပါ"
+                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+            <Button x:Name="SpeakButton" Content="အသံထုတ်ပြီး ဖတ်ပြရန်" Click="Speak_Click"
+                    Style="{StaticResource AccentButtonStyle}" />
+            <Button x:Name="StopButton" Content="ရပ်ရန်" Click="Stop_Click" IsEnabled="False" />
+            <Button x:Name="SaveButton" Content="WAV သိမ်းရန်" Click="Save_Click" IsEnabled="False" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Clipboard shortcut · Ctrl+Alt+" VerticalAlignment="Center" />
+            <ComboBox x:Name="ShortcutKey" AutomationProperties.Name="Clipboard shortcut key"
+                      Width="75" />
+            <Button Content="ပြောင်းရန်" Click="Shortcut_Click" />
+        </StackPanel>
+
+        <TextBlock x:Name="Status" Grid.Row="4" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</Window>
