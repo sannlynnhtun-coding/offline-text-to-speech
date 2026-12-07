@@ -6,6 +6,7 @@ public sealed partial class MainWindow : Window
     private readonly WindowsHotkey _hotkey = new();
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ContextMenuStrip _trayMenu;
+    private readonly DrawingIcon _trayIcon;
     private readonly string _settingsDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Offline Speech");
@@ -21,6 +22,10 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
 
         AppWindow.Resize(new Windows.Graphics.SizeInt32(780, 570));
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "OfflineSpeech.ico");
+        AppWindow.SetIcon(iconPath);
+        _trayIcon = new DrawingIcon(iconPath);
+
         AppWindow.Closing += (_, args) =>
         {
             if (_exiting)
@@ -39,7 +44,7 @@ public sealed partial class MainWindow : Window
 
         _tray = new Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Application,
+            Icon = _trayIcon,
             ContextMenuStrip = _trayMenu,
             Text = "Offline Speech · Shoon",
             Visible = true
@@ -274,14 +279,19 @@ public sealed partial class MainWindow : Window
         return 'R';
     }
 
-    private void ShowWindow()
+    internal void Open()
     {
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            AppWindow.Show();
-            Activate();
-        });
+        #region Show the main window maximized with standard Windows controls
+
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+            presenter.Maximize();
+
+        Activate();
+
+        #endregion
     }
+
+    private void ShowWindow() => DispatcherQueue.TryEnqueue(Open);
 
     private void ShowStatus(string message, bool notify = false)
     {
@@ -338,6 +348,7 @@ public sealed partial class MainWindow : Window
         ClearAudio();
         _hotkey.Dispose();
         _tray.Dispose();
+        _trayIcon.Dispose();
         _trayMenu.Dispose();
         Close();
     }

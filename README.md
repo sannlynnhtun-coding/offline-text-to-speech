@@ -1,5 +1,7 @@
 # Offline Speech
 
+<img src="app/Assets/OfflineSpeech.png" alt="Offline Speech logo" width="112" height="112">
+
 Offline Speech reads Burmese and English text aloud on Windows using the Shoon voice from Nara Mini v1. The WinUI 3 app runs speech generation on the local CPU. The offline installer includes Python, the speech model, and the Windows runtimes.
 
 ## Install and use
@@ -7,6 +9,7 @@ Offline Speech reads Burmese and English text aloud on Windows using the Shoon v
 Download `OfflineSpeech-1.0.1-win-x64-Setup.exe` and run it on Windows x64. The installer works without an internet connection and installs for the current user. The installer is unsigned. [Download from GitHub Releases](https://github.com/sannlynnhtun-coding/offline-text-to-speech/releases/tag/v1.0.1)
 
 - Enter text in the app, then select **အသံထုတ်ပြီး ဖတ်ပြရန်**. Shoon plays the first chunk while the remaining chunks are generated. Select **WAV သိမ်းရန်** once the whole WAV is ready.
+- The main window opens maximized. You can resize it with the standard Windows controls.
 - Copy text in another app and press **Ctrl+Alt+R** to hear it. The tray menu offers the same action. If the shortcut is occupied, choose another letter in the main window.
 - Select **ရပ်ရန်** to stop playback and cancel speech generation in progress.
 - Closing the main window keeps the tray and shortcut available. Select **App မှထွက်ရန်** from the tray to exit.

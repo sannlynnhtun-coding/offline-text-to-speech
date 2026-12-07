@@ -1,3 +1,4 @@
+global using Microsoft.UI.Windowing;
 global using Microsoft.UI.Xaml;
 global using Microsoft.UI.Xaml.Controls;
 global using System;
@@ -14,4 +15,5 @@ global using System.Threading.Tasks;
 global using Windows.Media.Core;
 global using Windows.Media.MediaProperties;
 global using Windows.Media.Playback;
+global using DrawingIcon = System.Drawing.Icon;
 global using Forms = System.Windows.Forms;

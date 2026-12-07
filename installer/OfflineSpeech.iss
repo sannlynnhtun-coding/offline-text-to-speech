@@ -17,6 +17,7 @@ OutputBaseFilename=OfflineSpeech-1.0.1-win-x64-Setup
 Compression=lzma2/fast
 LZMANumBlockThreads=4
 UninstallDisplayIcon={app}\OfflineSpeech.exe
+SetupIconFile=..\app\Assets\OfflineSpeech.ico
 
 [Files]
 Source: "{#PayloadDirectory}\*"; DestDir: "{app}"; Excludes: "__pycache__,*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
