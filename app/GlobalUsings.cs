@@ -1,3 +1,4 @@
+global using Microsoft.UI.Dispatching;
 global using Microsoft.UI.Windowing;
 global using Microsoft.UI.Xaml;
 global using Microsoft.UI.Xaml.Controls;
@@ -6,9 +7,13 @@ global using System.Buffers.Binary;
 global using System.ComponentModel;
 global using System.Diagnostics;
 global using System.IO;
+global using System.IO.Pipes;
 global using System.Runtime.InteropServices;
 global using System.Runtime.InteropServices.WindowsRuntime;
+global using System.Security.Principal;
 global using System.Text;
+global using System.Text.Encodings.Web;
+global using System.Text.Json;
 global using System.Threading;
 global using System.Threading.Channels;
 global using System.Threading.Tasks;

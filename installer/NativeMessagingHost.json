@@ -1,0 +1,9 @@
+{
+  "name": "com.offline_speech.reader",
+  "description": "Offline Speech local text-to-speech",
+  "path": "OfflineSpeech.exe",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://kjpgemnanlfclhpehifhlhmahaggpdjf/"
+  ]
+}

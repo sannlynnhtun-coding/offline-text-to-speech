@@ -85,6 +85,37 @@ public sealed partial class MainWindow : Window
         });
     }
 
+    internal BrowserReply HandleBrowserRequest(BrowserRequest request)
+    {
+        #region Route the local command to the existing playback workflow
+
+        if (_exiting)
+            return new BrowserReply(false, "Offline Speech is closing.");
+
+        switch (request.Action)
+        {
+            case "speak" when !string.IsNullOrWhiteSpace(request.Text):
+                if (_generation is not null || _saving)
+                    return new BrowserReply(false, "Offline Speech is busy. Stop the current request and try again.");
+
+                _ = SpeakAsync(request.Text);
+                return new BrowserReply(true);
+
+            case "stop":
+                Stop();
+                return new BrowserReply(true);
+
+            case "show":
+                Open();
+                return new BrowserReply(true);
+
+            default:
+                return new BrowserReply(false, "No readable selection was supplied.");
+        }
+
+        #endregion
+    }
+
     private async Task SpeakAsync(string text)
     {
         #region Validate the request

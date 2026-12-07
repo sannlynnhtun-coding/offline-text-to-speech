@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Offline Speech",
+  "version": "1.1.0",
+  "description": "Read selected web text aloud using the Offline Speech Windows app.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqgc88KN9N/0h6L+4wHRBhY/lUriSuVDsq3vY6IFLdYXscUr8CxaCRc4rI2T/vX1OF/VnkWrXuRTB/FzAykPqtRoWjf2ZNdTq49DIOXJsKs+3TAedB9NvA6aJwjw5BrmAamAg8LzxD9OXPdfzU+/iSAS3QS+rDF6LK7IcfDNj4fwi+xg+7EpKys/7MOSrSZrQUtGhcy0ptOTsKIn8afOSY8UBdrGMeIzPOPBM/kBzPzC5QXl8KtavceOX9bFN/uNRYXQXwQnoXGQOzd9sY4pQm61STZ1ZzW8fUuMlgS/Bh4QtIJgchE+DWHcI4HYIcPjKT91LRZqjdJ3jdEm8lWG2jQIDAQAB",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "selection.js"
+      ],
+      "all_frames": true
+    }
+  ]
+}

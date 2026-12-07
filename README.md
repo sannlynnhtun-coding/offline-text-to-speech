@@ -6,13 +6,22 @@ Offline Speech reads Burmese and English text aloud on Windows using the Shoon v
 
 ## Install and use
 
-Download `OfflineSpeech-1.0.1-win-x64-Setup.exe` and run it on Windows x64. The installer works without an internet connection and installs for the current user. The installer is unsigned. [Download from GitHub Releases](https://github.com/sannlynnhtun-coding/offline-text-to-speech/releases/tag/v1.0.1)
+Download `OfflineSpeech-1.1.0-win-x64-Setup.exe` and run it on Windows x64. The installer works without an internet connection and installs for the current user. The installer is unsigned. [Download from GitHub Releases](https://github.com/sannlynnhtun-coding/offline-text-to-speech/releases/tag/v1.1.0)
 
 - Enter text in the app, then select **အသံထုတ်ပြီး ဖတ်ပြရန်**. Shoon plays the first chunk while the remaining chunks are generated. Select **WAV သိမ်းရန်** once the whole WAV is ready.
 - The main window opens maximized. You can resize it with the standard Windows controls.
 - Copy text in another app and press **Ctrl+Alt+R** to hear it. The tray menu offers the same action. If the shortcut is occupied, choose another letter in the main window.
 - Select **ရပ်ရန်** to stop playback and cancel speech generation in progress.
 - Closing the main window keeps the tray and shortcut available. Select **App မှထွက်ရန်** from the tray to exit.
+
+## Read selected text in Chrome or Edge
+
+1. Install Offline Speech with the Windows installer.
+2. In Chrome open `chrome://extensions`, or in Edge open `edge://extensions`. Turn on **Developer mode** and choose **Load unpacked**.
+3. Select the `browser-extension` folder inside the Offline Speech installation directory. The default path is `%LOCALAPPDATA%\Programs\Offline Speech\browser-extension`. The browser extension ZIP on GitHub Releases also contains this folder's files.
+4. Reload an open webpage, select text on it, then click **Read aloud** beside the selection. Shoon reads in the background. Use **Stop** on the popup or in the Windows tray menu.
+
+The popup works on regular HTTP and HTTPS webpages. It passes the selected text to the Windows app only when you click **Read aloud**. Browser settings pages, built-in PDF viewers, and text entry fields are outside the popup's scope. Use the clipboard shortcut for text you can copy from those surfaces.
 
 ## How it works
 
