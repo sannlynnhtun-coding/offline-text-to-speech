@@ -36,17 +36,17 @@ public sealed partial class MainWindow : Window
         };
 
         _trayMenu = new Forms.ContextMenuStrip();
-        _trayMenu.Items.Add("ပင်မဝင်းဒိုးဖွင့်ရန်", null, (_, _) => ShowWindow());
-        _trayMenu.Items.Add("Clipboard စာဖတ်ရန်", null, (_, _) => QueueClipboardRead());
-        _trayMenu.Items.Add("ရပ်ရန်", null, (_, _) => DispatcherQueue.TryEnqueue(Stop));
+        _trayMenu.Items.Add("Open Offline Speech", null, (_, _) => ShowWindow());
+        _trayMenu.Items.Add("Read Clipboard", null, (_, _) => QueueClipboardRead());
+        _trayMenu.Items.Add("Stop", null, (_, _) => DispatcherQueue.TryEnqueue(Stop));
         _trayMenu.Items.Add(new Forms.ToolStripSeparator());
-        _trayMenu.Items.Add("App မှထွက်ရန်", null, (_, _) => DispatcherQueue.TryEnqueue(Exit));
+        _trayMenu.Items.Add("Exit", null, (_, _) => DispatcherQueue.TryEnqueue(Exit));
 
         _tray = new Forms.NotifyIcon
         {
             Icon = _trayIcon,
             ContextMenuStrip = _trayMenu,
-            Text = "Offline Speech · Shoon",
+            Text = "Offline Speech (Shoon)",
             Visible = true
         };
 
@@ -77,7 +77,7 @@ public sealed partial class MainWindow : Window
             }
             catch (ExternalException)
             {
-                ShowStatus("Clipboard ကို ဖတ်၍ မရသေးပါ။ ထပ်စမ်းပါ။", true);
+                ShowStatus("Clipboard ကို ဖတ်၍ မရသေးပါ။ ထပ်စမ်းပါ။", "Could not read the clipboard. Try again.");
                 return;
             }
 
@@ -125,13 +125,13 @@ public sealed partial class MainWindow : Window
 
         if (string.IsNullOrWhiteSpace(text))
         {
-            ShowStatus("ဖတ်ပြမည့် စာသား မရှိပါ။ စာထည့်ပါ သို့မဟုတ် စာသားကူးယူပါ။", true);
+            ShowStatus("ဖတ်ပြမည့် စာသား မရှိပါ။ စာထည့်ပါ သို့မဟုတ် စာသားကူးယူပါ။", "No text to read. Enter or copy some text.");
             return;
         }
 
         if (_generation is not null)
         {
-            ShowStatus("အသံထုတ်နေပါသည်။ ခဏစောင့်ပါ သို့မဟုတ် ရပ်ရန် နှိပ်ပါ။", true);
+            ShowStatus("အသံထုတ်နေပါသည်။ ခဏစောင့်ပါ သို့မဟုတ် ရပ်ရန် နှိပ်ပါ။", "Speech is being generated. Wait or choose Stop.");
             return;
         }
 
@@ -168,7 +168,9 @@ public sealed partial class MainWindow : Window
 
                 StopPlayback();
                 StopButton.IsEnabled = _generation is not null;
-                ShowStatus("အသံဖွင့်၍ မရပါ။ WAV ဖိုင်အဖြစ် သိမ်းရန် အသံထုတ်ခြင်း ပြီးဆုံးသည်အထိ စောင့်ပါ။", true);
+                ShowStatus(
+                    "အသံဖွင့်၍ မရပါ။ WAV ဖိုင်အဖြစ် သိမ်းရန် အသံထုတ်ခြင်း ပြီးဆုံးသည်အထိ စောင့်ပါ။",
+                    "Could not play audio. Wait for generation to finish before saving a WAV file.");
             });
 
             var result = await _engine.GenerateAsync(text, output, chunk =>
@@ -179,7 +181,7 @@ public sealed partial class MainWindow : Window
 
             if (!result.Success)
             {
-                ShowStatus(result.Reason, true);
+                ShowStatus(result.Reason, "Could not generate speech. Open Offline Speech for details.");
                 return;
             }
 
@@ -191,7 +193,7 @@ public sealed partial class MainWindow : Window
             if (_playback is null)
             {
                 StopButton.IsEnabled = false;
-                ShowStatus("အသံဖွင့်၍ မရပါ။ WAV ဖိုင်အဖြစ် သိမ်းနိုင်ပါသည်။", true);
+                ShowStatus("အသံဖွင့်၍ မရပါ။ WAV ဖိုင်အဖြစ် သိမ်းနိုင်ပါသည်။", "Could not play audio. You can still save the WAV file.");
             }
         }
         catch (OperationCanceledException) when (generation.IsCancellationRequested)
@@ -201,7 +203,7 @@ public sealed partial class MainWindow : Window
         catch (Exception exception) when (exception is IOException or Win32Exception or UnauthorizedAccessException or COMException)
         {
             Trace.TraceError("SpeakAsync: generation or playback failed ({0})", exception.GetType().Name);
-            ShowStatus("အသံထုတ်ခြင်း မအောင်မြင်ပါ။ ထပ်စမ်းပါ။", true);
+            ShowStatus("အသံထုတ်ခြင်း မအောင်မြင်ပါ။ ထပ်စမ်းပါ။", "Could not generate speech. Try again.");
         }
         finally
         {
@@ -253,7 +255,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ShowStatus("WAV ဖိုင် သိမ်း၍ မရပါ။ အခြားဖိုလ်ဒါတစ်ခု ရွေးပါ။", true);
+            ShowStatus("WAV ဖိုင် သိမ်း၍ မရပါ။ အခြားဖိုလ်ဒါတစ်ခု ရွေးပါ။", "Could not save the WAV file. Choose another folder.");
         }
         finally
         {
@@ -272,7 +274,7 @@ public sealed partial class MainWindow : Window
         var registered = _hotkey.TryRegister(key);
         if (!registered)
         {
-            ShowStatus($"Ctrl+Alt+{key} ကို ရယူ၍ မရပါ။ အခြား key ကို ရွေးပါ။", true);
+            ShowStatus($"Ctrl+Alt+{key} ကို ရယူ၍ မရပါ။ အခြား key ကို ရွေးပါ။", $"Ctrl+Alt+{key} is unavailable. Choose another key.");
             return;
         }
 
@@ -285,7 +287,7 @@ public sealed partial class MainWindow : Window
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                ShowStatus($"Ctrl+Alt+{key} သုံးနိုင်ပါသည်။ ရွေးချယ်မှုကို သိမ်း၍ မရပါ။", true);
+                ShowStatus($"Ctrl+Alt+{key} သုံးနိုင်ပါသည်။ ရွေးချယ်မှုကို သိမ်း၍ မရပါ။", $"Ctrl+Alt+{key} works, but the setting could not be saved.");
                 return;
             }
         }
@@ -324,13 +326,13 @@ public sealed partial class MainWindow : Window
 
     private void ShowWindow() => DispatcherQueue.TryEnqueue(Open);
 
-    private void ShowStatus(string message, bool notify = false)
+    private void ShowStatus(string message, string? trayMessage = null)
     {
         Status.Text = message;
-        if (notify && !AppWindow.IsVisible)
+        if (trayMessage is not null && !AppWindow.IsVisible)
         {
             _tray.BalloonTipTitle = "Offline Speech";
-            _tray.BalloonTipText = message;
+            _tray.BalloonTipText = trayMessage;
             _tray.ShowBalloonTip(3000);
         }
     }
