@@ -12,9 +12,13 @@ Download `OfflineSpeech-1.1.0-win-x64-Setup.exe` and run it on Windows x64. The 
 - The main window opens maximized. You can resize it with the standard Windows controls.
 - Copy text in another app and press **Ctrl+Alt+R** to hear it. The tray menu offers the same action. If the shortcut is occupied, choose another letter in the main window.
 - Select **ရပ်ရန်** to stop playback and cancel speech generation in progress.
-- Closing the main window keeps the tray and shortcut available. Select **App မှထွက်ရန်** from the tray to exit.
+- Closing the main window keeps the tray and shortcut available. Select **Exit** from the tray to exit.
 
 ## Read selected text in Chrome or Edge
+
+If your installer offers **Open the Chrome Web Store (optional)**, select it to open the Offline Speech listing. Open the listing in Chrome and select **Add to Chrome**. Installing from the store requires internet access. Speech generation uses the local app and model. [Privacy policy](PRIVACY.md)
+
+To set up the bundled extension offline in Chrome or Edge, follow these steps.
 
 1. Install Offline Speech with the Windows installer.
 2. In Chrome open `chrome://extensions`, or in Edge open `edge://extensions`. Turn on **Developer mode** and choose **Load unpacked**.
@@ -41,6 +45,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/Build.ps1
 ```
 
 The build machine needs internet access to acquire dependencies. The script verifies the packaged Nara files against the pinned release checksums, publishes the self-contained WinUI 3 app, and uses Inno Setup to produce the installer in `artifacts/`. Use `-InnoCompiler`, `-PythonBuilder`, or `-VCRuntimeDirectory` to provide a tool or runtime path.
+
+### Build for the Chrome Web Store
+
+Run `installer/PackChromeExtension.ps1` to create the Web Store upload ZIP in `artifacts/`. The ZIP uses the same extension code as the offline bundle and leaves the signing identity to the store.
+
+After Google assigns the item ID, pass it to `installer/Build.ps1` using `-ChromeWebStoreId`. The installer then includes the optional store link and allows both the store and bundled extensions to connect to the local app. Verify that the listing is available and that selecting **Read aloud** in the store-installed extension plays audio before releasing that installer. [Chrome Web Store publishing guide](https://developer.chrome.com/docs/webstore/publish)
 
 ## Credits
 

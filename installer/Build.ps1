@@ -1,7 +1,9 @@
 param(
     [string]$InnoCompiler,
     [string]$PythonBuilder,
-    [string]$VCRuntimeDirectory
+    [string]$VCRuntimeDirectory,
+    [ValidatePattern('(?-i:^[a-p]{32}\z)')]
+    [string]$ChromeWebStoreId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +14,7 @@ $payload = Join-Path $artifacts 'payload'
 $python = Join-Path $payload 'python'
 $nara = Join-Path $payload 'nara'
 New-Item -ItemType Directory -Force $downloads, $payload, $python, $nara | Out-Null
+& (Join-Path $PSScriptRoot 'PackChromeExtension.ps1')
 
 function Get-ReleaseFile($Url, $Destination, $Sha256) {
     if ((Test-Path -LiteralPath $Destination) -and
@@ -117,5 +120,18 @@ if (!$InnoCompiler) {
     }
 }
 
-& $InnoCompiler /Qp (Join-Path $PSScriptRoot 'OfflineSpeech.iss')
+$compileArgs = @('/Qp')
+if ($ChromeWebStoreId) {
+    $storeOrigin = "chrome-extension://$ChromeWebStoreId/"
+    $nativeHost = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'NativeMessagingHost.json') -Raw | ConvertFrom-Json
+    if ($storeOrigin -cnotin $nativeHost.allowed_origins) {
+        $nativeHost.allowed_origins += $storeOrigin
+    }
+
+    $manifestPath = Join-Path $artifacts 'ChromeWebStoreNativeMessagingHost.json'
+    $nativeHost | ConvertTo-Json | Set-Content -LiteralPath $manifestPath -Encoding ASCII
+    $compileArgs += "/DChromeWebStoreId=$ChromeWebStoreId", "/DNativeHostManifest=$manifestPath"
+}
+
+& $InnoCompiler @compileArgs (Join-Path $PSScriptRoot 'OfflineSpeech.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Offline installer compilation failed.' }

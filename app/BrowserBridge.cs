@@ -5,7 +5,6 @@ internal sealed record BrowserReply(bool Success, string? Error = null);
 
 internal static class BrowserBridge
 {
-    private const string ExtensionOrigin = "chrome-extension://kjpgemnanlfclhpehifhlhmahaggpdjf/";
     private const int MaxMessageSize = 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -32,7 +31,7 @@ internal static class BrowserBridge
         BrowserReply reply;
         try
         {
-            if (origin != ExtensionOrigin)
+            if (!IsAllowedExtension(origin))
             {
                 reply = new BrowserReply(false, "Unrecognized browser extension.");
             }
@@ -47,7 +46,7 @@ internal static class BrowserBridge
                 };
             }
         }
-        catch (Exception exception) when (exception is IOException or JsonException)
+        catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
         {
             reply = new BrowserReply(false, "The browser message could not be read.");
         }
@@ -62,6 +61,18 @@ internal static class BrowserBridge
         }
 
         #endregion
+    }
+
+    private static bool IsAllowedExtension(string origin)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "NativeMessagingHost.json");
+        using var file = File.OpenRead(path);
+        using var manifest = JsonDocument.Parse(file);
+
+        return manifest.RootElement.TryGetProperty("allowed_origins", out var origins)
+            && origins.ValueKind == JsonValueKind.Array
+            && origins.EnumerateArray().Any(allowed => allowed.ValueKind == JsonValueKind.String
+                && allowed.GetString() == origin);
     }
 
     public static async Task<BrowserReply> SendToAppAsync(BrowserRequest request, bool startIfNeeded = false)
